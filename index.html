@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report Cantiere</title>
+<!-- Libreria per leggere i file Excel. Il file viene letto SOLO nel browser: nessun dato viene inviato. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10); --accent:#2a78d6;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948; --other:#b5b3ab;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10); --accent:#3987e5;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767; --other:#5a5955;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10); --accent:#3987e5;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --s7:#9085e9; --s8:#e66767; --other:#5a5955;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:48px 16px 96px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:40px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:34px;height:34px;flex:none;color:var(--ink)}
+h1{font-size:22px;margin:0;font-weight:560;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:13px}
+button,select,input{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--border);border-radius:999px;padding:6px 14px;transition:border-color .15s,background .15s}
+select,input{border-radius:8px;padding:5px 10px}
+button{cursor:pointer}
+button:hover,select:hover,input:hover{border-color:var(--axis)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:999px}
+.seg button{border:0;padding:5px 14px;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.drop{border:1px dashed var(--axis);border-radius:16px;padding:40px 16px 48px;text-align:center;color:var(--ink2);cursor:pointer;transition:border-color .15s}
+.drop.over,.drop:hover{border-color:var(--ink)}
+.drop .cover{width:min(560px,100%);height:auto;margin:0 auto 24px;color:var(--ink)}
+.drop strong{color:var(--ink);font-size:17px;font-weight:560;letter-spacing:-.01em;display:block;margin-bottom:6px}
+.filters{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;padding-bottom:20px;border-bottom:1px solid var(--grid)}
+.filters label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));border-bottom:1px solid var(--grid)}
+.kpi{padding:24px 20px 24px 0}
+.kpi .v{font-size:32px;font-weight:500;letter-spacing:-.03em;margin-top:4px}
+.kpi .l{color:var(--muted);font-size:12.5px}
+.card{padding:32px 0;border-bottom:1px solid var(--grid)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 48px;border-bottom:1px solid var(--grid)}
+.grid2 .card{border-bottom:0}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}.grid2 .card + .card{border-top:1px solid var(--grid)}}
+.card h2{font-size:15px;margin:0 0 2px;font-weight:560;letter-spacing:-.01em}
+.card .hint{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--muted);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.10);display:none;z-index:9;max-width:280px}
+#tip b{display:block;margin-bottom:4px}
+#tip .row{display:flex;justify-content:space-between;gap:16px}
+#tip .row i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:600}
+tr.tot td{font-weight:650;border-top:1px solid var(--axis)}
+.kpis.bk{border-bottom:0;margin-bottom:8px}
+.kpis.bk .kpi{padding:8px 20px 16px 0}
+.kpis.bk .v{font-size:24px}
+td.desc{white-space:normal;min-width:220px;max-width:420px;text-align:left}
+td.muted{color:var(--muted)}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:3px;background:var(--grid);vertical-align:middle;margin-right:8px}
+.meter b{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ink);opacity:.8}
+.meter b.over{background:#d03b3b;opacity:1}
+.meter i{position:absolute;left:66.6%;top:-3px;bottom:-3px;width:1.5px;background:var(--ink2)}
+.over-t{color:#d03b3b;font-weight:600}
+th.sort{cursor:pointer;user-select:none}
+th.sort:hover{color:var(--ink)}
+details summary{cursor:pointer;color:var(--muted);font-size:12.5px;margin-top:16px}
+details summary:hover{color:var(--ink)}
+.hidden{display:none!important}
+.lock{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}
+.lock input{width:220px;max-width:100%}
+.note{color:var(--muted);font-size:12px;margin-top:32px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 28V22" stroke-opacity=".3"/><path d="M13 28V17" stroke-opacity=".5"/><path d="M20 28V12" stroke-opacity=".75"/><path d="M27 28V6"/>
+        <circle cx="27" cy="6" r="0.1" stroke-width="5"/>
+      </svg>
+      <div>
+        <h1>Report Cantiere</h1>
+        <div class="sub" id="fileInfo">Nessun file caricato</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button id="btnLoad" type="button">Carica Excel…</button>
+      <button id="btnClear" type="button" class="hidden">Dimentica dati</button>
+    </div>
+    <input id="file" type="file" accept=".xlsx,.xls,.xlsm" class="hidden">
+  </header>
+
+  <div id="drop" class="drop">
+    <svg class="cover" id="cover" viewBox="0 0 1600 700" aria-hidden="true"></svg>
+    <strong>Trascina qui il file Excel</strong>
+    oppure clicca “Carica Excel…”. Il file viene letto solo su questo computer.
+  </div>
+
+  <main id="app" class="hidden">
+    <div class="filters">
+      <div class="seg" id="segComm"></div>
+      <div class="seg" id="segTipo"></div>
+      <div class="seg" id="segEl"></div>
+      <label>Azienda <select id="fAz"></select></label>
+      <label>Dal <input type="date" id="fFrom"></label>
+      <label>Al <input type="date" id="fTo"></label>
+      <button type="button" id="btnReset">Azzera filtri</button>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card hidden" id="secAz">
+      <h2 id="azTitle"></h2><div class="hint" id="azHint"></div>
+      <div class="tbl" id="tbAz"></div>
+    </section>
+
+    <section class="card" id="secBud">
+      <div class="head">
+        <div><h2>Budget e ore effettive · commessa 1120/2025</h2><div class="hint" id="budHint"></div></div>
+        <div class="seg" id="segBud"></div>
+      </div>
+      <form id="budLock" class="lock hidden" autocomplete="off">
+        <input type="password" id="budPwd" placeholder="Password" aria-label="Password del budget">
+        <button type="submit">Sblocca budget</button>
+        <span class="hint" id="budErr"></span>
+      </form>
+      <div class="kpis bk" id="budKpis"></div>
+      <div class="tbl" id="tbBud"></div>
+      <details id="budExtra"><summary></summary><div class="tbl" id="tbExtra"></div></details>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <div><h2>Ore per mese e azienda</h2><div class="hint">Ore effettive, prime 7 aziende per ore + Altri</div></div>
+      </div>
+      <div class="legend" id="lgMonth"></div>
+      <div id="chMonth"></div>
+      <details><summary>Mostra tabella mese × azienda</summary><div class="tbl" id="tbMonth"></div></details>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <div><h2>Andamento giornaliero</h2><div class="hint" id="dayHint">Ore effettive per giorno</div></div>
+        <div class="seg" id="segDay"></div>
+      </div>
+      <div id="chDay"></div>
+    </section>
+
+    <section class="card">
+      <h2>Ore per attività</h2><div class="hint">Le 15 attività con più ore</div>
+      <div id="chAtt"></div>
+    </section>
+
+    <section class="card">
+      <h2>Ore per area attività</h2><div class="hint">Righe senza area: “n/d”</div>
+      <div id="chArea"></div>
+    </section>
+
+    <p class="note">I dati restano in questo browser, su questo computer. “Dimentica dati” li cancella.</p>
+  </main>
+</div>
+<div id="tip"></div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('it-IT', {useGrouping:'always'});
+const MESI = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+const STORE = 'reportCantiere.v3';
+let ROWS = [], AZ_ORDER = [], state = {comm:'Tutte', az:'', from:'', to:'', tipo:'tutti', el:'tutti', dayMetric:'ore', budView:'voce', budSort:'budget'};
+
+/* nel file Excel le commesse hanno un nome: in pagina si mostrano solo i numeri di commessa (il nome non compare nel codice) */
+const COMM_BUD = '1120/2025';
+const COMM_CODES = {277849704:'1120/2025', 4235107848:'0264/2026'};
+const hashStr = s => [...s].reduce((h, c) => (h * 33 + c.charCodeAt(0)) % 4294967296, 5381);
+const commCode = v => { const s = String(v ?? '').trim(); return s ? (COMM_CODES[hashStr(s.toLowerCase())] || s) : 'n/d'; };
+
+/* ---------- ore a budget (commessa 1120/2025) — [codice, voce, fornitore, ore] ---------- */
+let BUDGET = [  ];
+const BUDGET_ENC = {it:600000, s:'cZlMD0CWfvXk/MPSHE+rbA==', iv:'HlOnhjWzGQK5gscLnMqMbw==', ct:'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', mac:'xsFvo+wKLgSwZI8TL+k35U2P/T680+68sMvvqYhQJFU='};
+/* versione pubblica: il budget è cifrato (PBKDF2-SHA256 + AES-256-CBC + HMAC-SHA256) e si apre solo con la password */
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function unlockBudget(pwd){
+  const E = BUDGET_ENC, S = crypto.subtle;
+  const base = await S.importKey('raw', new TextEncoder().encode(pwd), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await S.deriveBits({name:'PBKDF2', salt:b64(E.s), iterations:E.it, hash:'SHA-256'}, base, 512));
+  const iv = b64(E.iv), ct = b64(E.ct), data = new Uint8Array(iv.length + ct.length); data.set(iv); data.set(ct, iv.length);
+  const macKey = await S.importKey('raw', bits.slice(32), {name:'HMAC', hash:'SHA-256'}, false, ['verify']);
+  if (!await S.verify('HMAC', macKey, b64(E.mac), data)) throw new Error('password');
+  const aesKey = await S.importKey('raw', bits.slice(0, 32), 'AES-CBC', false, ['decrypt']);
+  const txt = new TextDecoder().decode(await S.decrypt({name:'AES-CBC', iv}, aesKey, ct));
+  return new Function('return [' + txt + ']')();
+}
+$('#budLock').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#budErr'), btn = e.target.querySelector('button');
+  err.textContent = 'Verifico…'; btn.disabled = true;
+  try { BUDGET = await unlockBudget($('#budPwd').value); $('#budPwd').value = ''; err.textContent = ''; render(); }
+  catch(x){ err.textContent = 'Password sbagliata.'; }
+  btn.disabled = false;
+};
+const CODE_NAMES = {'00':'Generale e cantiere','02':'Macchina tissue','03':'AAC AirCap','06':'Roll handling','07':'Apparecchiature di processo',
+  '08':'Tubazioni, serbatoi e carpenteria','09':'Strumentazione','10':'Elettrico','11':'Automazione e cavi bus','13':'Ventilazione di processo',
+  '14':'Ventilazione sala macchina','15':'Sistemi ausiliari','All':'Strumenti in linea (meccanico)'};
+const keyOf = s => String(s).toLowerCase().replace(/\s+/g,' ').replace(/[\s.,;:]+$/,'').trim();
+
+/* ---------- lettura Excel ---------- */
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f\uFFFD]/g,'').toLowerCase().replace(/[^a-z%]/g,'');
+function toDay(v){
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0,10);
+  if (v instanceof Date) return new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())).toISOString().slice(0,10);
+  const m = String(v).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  const d = new Date(v); return isNaN(d) ? null : d.toISOString().slice(0,10);
+}
+const num = v => { const n = parseFloat(String(v ?? '').replace(',','.')); return isFinite(n) ? n : 0; };
+
+function parseWorkbook(buf){
+  const wb = XLSX.read(buf, {type:'array'});
+  // cerca il foglio con l'intestazione dei dati grezzi
+  for (const name of wb.SheetNames){
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:true, defval:null});
+    const hi = aoa.findIndex(r => r && r.some(c => norm(c)==='oreeffettive') && r.some(c => norm(c)==='giorno'));
+    if (hi < 0) continue;
+    const h = aoa[hi].map(norm), col = k => h.indexOf(k);
+    const C = {n:col('cognomenome'), az:col('azienda'), area:col('areaattivita'), att:col('attivita'),
+               day:col('giorno'), comm:col('commessa'), zona:col('zona'), ore:col('oreeffettive'), md:col('man-days'.replace('-',''))};
+    if (C.md < 0) C.md = h.findIndex(x => x.startsWith('man'));
+    C.el = col('elettrico'); C.ct = col('corpo');
+    const yes = v => /^s/i.test(String(v ?? '').trim());
+    const rows = [];
+    for (const r of aoa.slice(hi+1)){
+      if (!r) continue;
+      const day = toDay(r[C.day]); if (!day) continue;
+      rows.push({
+        n: r[C.n] ?? '', az: String(r[C.az] ?? 'n/d').trim(), area: r[C.area] == null ? 'n/d' : String(r[C.area]),
+        att: String(r[C.att] ?? 'n/d').trim(), comm: commCode(r[C.comm]),
+        zona: r[C.zona] == null ? '' : String(r[C.zona]).trim(), ore: num(r[C.ore]),
+        md: C.md >= 0 ? num(r[C.md]) : 1, day,
+        el: C.el >= 0 && yes(r[C.el]), ct: C.ct >= 0 && yes(r[C.ct])
+      });
+    }
+    return {rows, sheet:name};
+  }
+  throw new Error('Non trovo un foglio con le colonne “Giorno” e “Ore effettive”.');
+}
+
+function loadBuffer(buf, fileName){
+  try{
+    const {rows, sheet} = parseWorkbook(buf);
+    setData(rows, `${fileName} · foglio “${sheet}”`);
+    try{ localStorage.setItem(STORE, JSON.stringify({rows, info:`${fileName} · foglio “${sheet}”`, at:Date.now()})); }catch(e){}
+  }catch(e){ alert('Errore nella lettura del file: ' + e.message); }
+}
+window.__loadBuffer = loadBuffer;
+
+function setData(rows, info){
+  ROWS = rows;
+  const tot = {}; rows.forEach(r => tot[r.az] = (tot[r.az]||0) + r.ore);
+  AZ_ORDER = Object.keys(tot).sort((a,b) => tot[b]-tot[a]);
+  $('#fileInfo').textContent = `${info} · ${rows.length.toLocaleString('it-IT')} righe`;
+  $('#drop').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#btnClear').classList.remove('hidden');
+  buildFilters(); render();
+}
+
+$('#btnLoad').onclick = () => $('#file').click();
+$('#file').onchange = e => { const f = e.target.files[0]; if (f) f.arrayBuffer().then(b => loadBuffer(b, f.name)); e.target.value=''; };
+$('#drop').onclick = () => $('#file').click();
+['dragover','dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
+['dragleave','drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
+document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) f.arrayBuffer().then(b => loadBuffer(b, f.name)); });
+$('#btnClear').onclick = () => {
+  if (!confirm('Cancellare i dati salvati in questo browser?')) return;
+  try{ localStorage.removeItem(STORE); }catch(e){}
+  location.reload();
+};
+
+/* ---------- filtri ---------- */
+function buildFilters(){
+  const comms = ['Tutte', ...new Set(ROWS.map(r => r.comm))].sort((a,b) => a==='Tutte'?-1:b==='Tutte'?1:a.localeCompare(b));
+  if (!comms.includes(state.comm)) state.comm = 'Tutte';
+  $('#segComm').innerHTML = comms.map(c => `<button type="button" aria-pressed="${c===state.comm}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#segComm').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.comm = b.dataset.c; buildFilters(); render(); };
+  seg('#segTipo', [['tutti','Contratto + economia'],['contratto','A contratto'],['economia','A economia']], 'tipo');
+  seg('#segEl', [['tutti','Tutti'],['si','Elettrico'],['no','Non elettrico']], 'el');
+  seg('#segBud', [['voce','Per voce'],['codice','Per codice']], 'budView');
+  $('#fAz').innerHTML =`<option value="">Tutte</option>` + [...AZ_ORDER].sort().map(a => `<option ${a===state.az?'selected':''}>${esc(a)}</option>`).join('');
+  $('#fAz').onchange = e => { state.az = e.target.value; render(); };
+  const days = ROWS.map(r => r.day).sort();
+  for (const id of ['#fFrom','#fTo']){ $(id).min = days[0]; $(id).max = days[days.length-1]; }
+  $('#fFrom').value = state.from; $('#fTo').value = state.to;
+  $('#fFrom').onchange = e => { state.from = e.target.value; render(); };
+  $('#fTo').onchange = e => { state.to = e.target.value; render(); };
+  $('#segDay').innerHTML = [['ore','Ore'],['persone','Persone']].map(([k,l]) => `<button type="button" aria-pressed="${k===state.dayMetric}" data-k="${k}">${l}</button>`).join('');
+  $('#segDay').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.dayMetric = b.dataset.k; buildFilters(); render(); };
+}
+function seg(sel, opts, key){
+  $(sel).innerHTML = opts.map(([k,l]) => `<button type="button" aria-pressed="${k===state[key]}" data-k="${k}">${l}</button>`).join('');
+  $(sel).onclick = e => { const b = e.target.closest('button'); if (!b) return; state[key] = b.dataset.k; buildFilters(); render(); };
+}
+$('#btnReset').onclick = () => { state = {...state, comm:'Tutte', az:'', from:'', to:'', tipo:'tutti', el:'tutti'}; buildFilters(); render(); };
+
+const inDates = r => (!state.from || r.day >= state.from) && (!state.to || r.day <= state.to);
+const filtered = () => ROWS.filter(r =>
+  (state.comm==='Tutte' || r.comm===state.comm) && (!state.az || r.az===state.az) && inDates(r) &&
+  (state.tipo==='tutti' || (state.tipo==='contratto') === r.ct) &&
+  (state.el==='tutti' || (state.el==='si') === r.el));
+
+/* ---------- helpers ---------- */
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function group(rows, key, val = r => r.ore){ const m = new Map(); rows.forEach(r => { const k = key(r); m.set(k, (m.get(k)||0) + val(r)); }); return m; }
+function niceMax(v){ if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v/p; return ([1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(s => f <= s))*p; }
+const monthLabel = k => { const [y,m] = k.split('-'); return `${MESI[+m-1]} ${y.slice(2)}`; };
+const dayLabel = d => { const [y,m,g] = d.split('-'); return `${+g} ${MESI[+m-1]} ${y}`; };
+const tip = $('#tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.display='block';
+  const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+  tip.style.left = x+'px'; tip.style.top = y+'px'; }
+const hideTip = () => tip.style.display='none';
+const sw = c => `<i style="background:${c}"></i>`;
+
+// colore stabile per azienda (segue l'entità, non il rango del filtro)
+const azColor = az => { const i = AZ_ORDER.indexOf(az); return i >= 0 && i < 7 ? `var(--s${i+1})` : 'var(--other)'; };
+const azBucket = az => { const i = AZ_ORDER.indexOf(az); return i >= 0 && i < 7 ? az : 'Altri'; };
+
+/* ---------- render ---------- */
+function render(){
+  const rows = filtered();
+  renderKpis(rows); renderAzienda(rows); renderBudget(); renderMonth(rows); renderDay(rows);
+  renderBars('#chAtt', [...group(rows, r => r.att)].sort((a,b)=>b[1]-a[1]).slice(0,15), 420);
+  renderBars('#chArea', [...group(rows, r => r.area)].sort((a,b)=> (a[0]==='n/d') - (b[0]==='n/d') || (+a[0]) - (+b[0])).map(([k,v]) => [k==='n/d'?'n/d':'Area '+k, v]), 80);}
+let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => ROWS.length && render(), 150); });
+
+function renderKpis(rows){
+  const ore = rows.reduce((s,r) => s + r.ore, 0), md = rows.reduce((s,r) => s + r.md, 0);
+  const pers = new Set(rows.map(r => r.n)).size, days = new Set(rows.map(r => r.day)).size;
+  const items = [['Ore effettive', fmt(ore)], ['Man-days', fmt(md)], ['Persone', fmt(pers)], ['Giorni lavorati', fmt(days)], ['Media persone/giorno', days ? (pers && md/days).toLocaleString('it-IT',{maximumFractionDigits:1}) : '0']];
+  $('#kpis').innerHTML = items.map(([l,v]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+}
+
+/* ---------- dettaglio della ditta selezionata: in quali attività ha lavorato ---------- */
+function renderAzienda(rows){
+  const sec = $('#secAz');
+  if (!state.az){ sec.classList.add('hidden'); return; }
+  sec.classList.remove('hidden');
+  const by = new Map();
+  rows.forEach(r => { let o = by.get(r.att); if (!o) by.set(r.att, o = {ore:0, ct:0, p:new Set(), d:new Set(), areas:new Set(), comm:new Set(), min:r.day, max:r.day});
+    o.ore += r.ore; if (r.ct) o.ct += r.ore; o.p.add(r.n); o.d.add(r.day); o.areas.add(r.area); o.comm.add(r.comm);
+    if (r.day < o.min) o.min = r.day; if (r.day > o.max) o.max = r.day; });
+  const list = [...by].sort((a,b) => b[1].ore - a[1].ore), tot = list.reduce((s,[,o]) => s + o.ore, 0);
+  $('#azTitle').textContent = `Attività di ${state.az}`;
+  $('#azHint').textContent = list.length ? `${list.length} attività, ${fmt(tot)} ore con i filtri attuali` : 'Nessuna ora con i filtri attuali';
+  if (!list.length){ $('#tbAz').innerHTML = ''; return; }
+  const max = list[0][1].ore, short = d => { const [y,m,g] = d.split('-'); return `${+g} ${MESI[+m-1]}`; };
+  let t = `<table><tr><th>Attività</th><th>Area</th><th>Commessa</th><th>Ore</th><th>Quota</th><th>Contratto / Economia</th><th>Persone</th><th>Giorni</th><th>Periodo</th></tr>`;
+  list.forEach(([a,o]) => {
+    const q = o.ore / tot * 100, ec = o.ore - o.ct;
+    t += `<tr><td class="desc">${esc(a)}</td><td>${[...o.areas].sort().join(', ')}</td><td>${[...o.comm].join(', ')}</td><td><b>${fmt(o.ore)}</b></td>`
+      + `<td><span class="meter" style="width:80px"><b style="width:${o.ore/max*100}%"></b></span>${q.toLocaleString('it-IT',{maximumFractionDigits:1})}%</td>`
+      + `<td class="muted">${o.ct ? fmt(o.ct) + ' contr.' : ''}${o.ct && ec ? ' · ' : ''}${ec ? fmt(ec) + ' econ.' : ''}</td>`
+      + `<td>${o.p.size}</td><td>${o.d.size}</td><td class="muted">${short(o.min)} – ${short(o.max)} ${o.max.slice(2,4)}</td></tr>`;
+  });
+  t += `<tr class="tot"><td>Totale</td><td></td><td></td><td>${fmt(tot)}</td><td>100%</td><td></td><td>${new Set(rows.map(r => r.n)).size}</td><td>${new Set(rows.map(r => r.day)).size}</td><td></td></tr></table>`;
+  $('#tbAz').innerHTML = t;
+}
+
+/* ---------- budget vs effettivo ---------- */
+function renderBudget(){
+  const locked = !BUDGET.length;
+  if (locked && !BUDGET_ENC){ $('#secBud').classList.add('hidden'); return; }
+  $('#secBud').classList.remove('hidden');
+  ['#segBud','#budKpis','#tbBud','#budExtra'].forEach(s => $(s).classList.toggle('hidden', locked));
+  $('#budLock').classList.toggle('hidden', !locked);
+  if (locked){ $('#budHint').textContent = 'Sezione protetta: inserisci la password per vedere il confronto con le ore a budget.'; return; }
+  const view = state.budView;
+  // il budget è per l'intera commessa: si applica solo il periodo, non gli altri filtri
+  const rows = ROWS.filter(r => r.comm === COMM_BUD && inDates(r));
+  const per = state.from || state.to ? ` dal ${state.from ? dayLabel(state.from) : 'inizio'} al ${state.to ? dayLabel(state.to) : 'oggi'}` : '';
+  $('#budHint').textContent = `Ore effettive commessa ${COMM_BUD}${per}. Il confronto ignora i filtri azienda, contratto/economia ed elettrico, perché il budget è per voce.`;
+  const lines = new Map();
+  const add = (k, o) => { let l = lines.get(k); if (!l) lines.set(k, l = {codes:new Set(), desc:o.desc, forn:new Set(), bud:0, eff:0}); return l; };
+  if (view === 'voce'){
+    BUDGET.forEach(([c,d,f,h]) => { const l = add(keyOf(d), {desc:d}); l.codes.add(c); if (f) l.forn.add(f); l.bud += h; });
+  } else {
+    BUDGET.forEach(([c,,f,h]) => { const l = add(c, {desc:CODE_NAMES[c] || ''}); l.codes.add(c); l.bud += h; });
+  }
+  const extra = new Map(); let matched = 0, unmatched = 0;
+  rows.forEach(r => {
+    const k = view === 'voce' ? keyOf(r.att) : (r.area === 'n/d' ? 'n/d' : String(r.area).padStart(2,'0'));
+    const l = lines.get(k);
+    if (l && l.bud > 0){ l.eff += r.ore; matched += r.ore; }
+    else { const ek = view === 'voce' ? r.att : (k === 'n/d' ? 'Senza codice' : `Codice ${k}${CODE_NAMES[k] ? ' · ' + CODE_NAMES[k] : ''}`); extra.set(ek, (extra.get(ek)||0) + r.ore); unmatched += r.ore; }
+  });
+  const budTot = BUDGET.reduce((s,b) => s + b[3], 0);
+  const commTot = matched + unmatched;
+  const pct = budTot ? matched / budTot * 100 : 0;              // solo voci abbinate (riga totale tabella)
+  const pctTot = budTot ? commTot / budTot * 100 : 0;          // tutte le ore della commessa sul preventivo
+  $('#budKpis').innerHTML = [['Ore a budget (preventivo)', fmt(budTot)], ['Ore effettive commessa', fmt(commTot)], ['Consumo del budget', pctTot.toLocaleString('it-IT',{maximumFractionDigits:1}) + '%'], ['Ore residue', fmt(budTot - commTot)]]
+    .map(([l,v]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+
+  let list = [...lines.values()].filter(l => l.bud > 0);
+  const ratio = l => l.bud ? l.eff / l.bud : 0;
+  const sorters = {code: (a,b) => [...a.codes][0].localeCompare([...b.codes][0]) || b.bud - a.bud, budget: (a,b) => b.bud - a.bud, eff: (a,b) => b.eff - a.eff, pct: (a,b) => ratio(b) - ratio(a)};
+  list.sort(sorters[state.budSort] || sorters.budget);
+  const th = (k, l) => `<th class="sort" data-s="${k}">${l}${state.budSort===k ? ' ↓' : ''}</th>`;
+  let t = `<table><tr>${th('code','Codice')}<th style="text-align:left">${view==='voce'?'Voce':'Descrizione'}</th>${view==='voce'?'<th style="text-align:left">Fornitore</th>':''}${th('budget','Budget')}${th('eff','Effettive')}<th>Residuo</th>${th('pct','Consumo')}</tr>`;
+  list.forEach(l => {
+    const r = ratio(l), over = r > 1, w = Math.min(r, 1.5) / 1.5 * 100;
+    t += `<tr><td>${[...l.codes].join(', ')}</td><td class="desc">${esc(l.desc)}</td>${view==='voce'?`<td class="muted" style="text-align:left">${esc([...l.forn].join(', '))}</td>`:''}`
+      + `<td>${fmt(l.bud)}</td><td>${fmt(l.eff)}</td><td class="${over?'over-t':''}">${over ? '▲ +' + fmt(l.eff - l.bud) : fmt(l.bud - l.eff)}</td>`
+      + `<td><span class="meter"><b class="${over?'over':''}" style="width:${w}%"></b><i></i></span><span class="${over?'over-t':''}">${Math.round(r*100)}%</span></td></tr>`;
+  });
+  const blank = view==='voce' ? '<td></td>' : '';
+  t += `<tr class="tot"><td></td><td style="text-align:left">Totale voci a budget</td>${blank}<td>${fmt(budTot)}</td><td>${fmt(matched)}</td><td>${fmt(budTot - matched)}</td><td>${Math.round(pct)}%</td></tr>`;
+  t += `<tr><td></td><td style="text-align:left" class="muted">+ Ore senza voce a budget (vedi elenco sotto)</td>${blank}<td></td><td>${fmt(unmatched)}</td><td></td><td></td></tr>`;
+  t += `<tr class="tot"><td></td><td style="text-align:left">Totale commessa sul preventivo</td>${blank}<td>${fmt(budTot)}</td><td>${fmt(commTot)}</td><td class="${commTot>budTot?'over-t':''}">${commTot>budTot ? '▲ +' + fmt(commTot-budTot) : fmt(budTot - commTot)}</td><td>${Math.round(pctTot)}%</td></tr></table>`;
+  t += `<p class="hint" style="margin-top:8px">La tacca sulla barra indica il 100% del budget; in rosso con ▲ le voci oltre budget.</p>`;
+  $('#tbBud').innerHTML = t;
+  $('#tbBud').querySelectorAll('th.sort').forEach(h => h.onclick = () => { state.budSort = h.dataset.s; renderBudget(); });
+
+  const ex = [...extra].sort((a,b) => b[1]-a[1]);
+  $('#budExtra summary').textContent = `Ore senza voce a budget: ${fmt(unmatched)} (${ex.length} ${view==='voce'?'attività':'codici'})`;
+  $('#tbExtra').innerHTML = `<table><tr><th>${view==='voce'?'Attività':'Codice'}</th><th>Ore</th></tr>` + ex.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join('') + `</table>`;
+}
+
+function renderMonth(rows){
+  const months = [...new Set(rows.map(r => r.day.slice(0,7)))].sort();
+  const buckets = [...AZ_ORDER.slice(0,7), 'Altri'].filter(b => rows.some(r => azBucket(r.az) === b));
+  const data = months.map(m => { const o = {m, tot:0}; buckets.forEach(b => o[b] = 0);
+    rows.forEach(r => { if (r.day.slice(0,7)===m){ o[azBucket(r.az)] += r.ore; o.tot += r.ore; } }); return o; });
+  const col = b => b==='Altri' ? 'var(--other)' : azColor(b);
+  $('#lgMonth').innerHTML = buckets.map(b => `<span>${sw(col(b))}${esc(b)}</span>`).join('');
+  const W = Math.max(300, $('#chMonth').clientWidth || 1000), H = 300, L = 48, R = 8, T = 16, B = 28, iw = W-L-R, ih = H-T-B;
+  const max = niceMax(Math.max(1, ...data.map(d => d.tot)));
+  const step = iw / Math.max(1, data.length), bw = Math.min(40, step*0.5);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ore per mese e azienda">`;
+  for (let i=0;i<=4;i++){ const y = T + ih - ih*i/4; s += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--${i?'grid':'axis'})"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(max*i/4)}</text>`; }
+  data.forEach((d,i) => {
+    const x = L + step*i + (step-bw)/2; let y0 = T + ih;
+    const segs = buckets.filter(b => d[b] > 0);
+    segs.forEach((b,j) => { const h = d[b]/max*ih; const top = j === segs.length-1;
+      const hh = Math.max(0, h - (j>0 ? 2 : 0)); // 2px di separazione tra segmenti
+      s += top ? `<path d="${roundTop(x, y0-h, bw, hh)}" fill="${col(b)}"/>` : `<rect x="${x}" y="${y0-h}" width="${bw}" height="${hh}" fill="${col(b)}"/>`;
+      y0 -= h; });
+    s += `<text x="${x+bw/2}" y="${y0-6}" text-anchor="middle" style="fill:var(--ink2)">${fmt(d.tot)}</text>`;
+    s += `<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${monthLabel(d.m)}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="${L+step*i}" y="${T}" width="${step}" height="${ih}" fill="transparent"/>`;
+  });
+  $('#chMonth').innerHTML = s + '</svg>';
+  $('#chMonth').querySelectorAll('.hit').forEach(el => {
+    el.onmousemove = e => { const d = data[+el.dataset.i];
+      showTip(e, `<b>${monthLabel(d.m)} · ${fmt(d.tot)} ore</b>` + buckets.filter(b => d[b]>0).sort((a,b)=>d[b]-d[a]).map(b => `<div class="row"><span>${sw(col(b))}${esc(b)}</span><span>${fmt(d[b])}</span></div>`).join('')); };
+    el.onmouseleave = hideTip; });
+
+  // tabella pivot (come Foglio2)
+  const azs = [...new Set(rows.map(r => r.az))].sort((a,b) => AZ_ORDER.indexOf(a) - AZ_ORDER.indexOf(b));
+  const piv = {}; rows.forEach(r => { const k = r.az + '|' + r.day.slice(0,7); piv[k] = (piv[k]||0) + r.ore; });
+  let t = `<table><tr><th>Azienda</th>${months.map(m => `<th>${monthLabel(m)}</th>`).join('')}<th>Totale</th></tr>`;
+  azs.forEach(a => { let tot = 0; t += `<tr><td>${esc(a)}</td>` + months.map(m => { const v = piv[a+'|'+m]||0; tot += v; return `<td>${v?fmt(v):'–'}</td>`; }).join('') + `<td><b>${fmt(tot)}</b></td></tr>`; });
+  t += `<tr class="tot"><td>Totale</td>${data.map(d => `<td>${fmt(d.tot)}</td>`).join('')}<td>${fmt(data.reduce((s,d)=>s+d.tot,0))}</td></tr></table>`;
+  $('#tbMonth').innerHTML = t;
+}
+function roundTop(x, y, w, h){ const r = Math.min(4, h, w/2);
+  return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+
+function renderDay(rows){
+  const metric = state.dayMetric;
+  $('#dayHint').textContent = metric==='ore' ? 'Ore effettive per giorno' : 'Persone presenti per giorno';
+  const by = new Map(); rows.forEach(r => { let o = by.get(r.day); if (!o) by.set(r.day, o = {ore:0, p:new Set()}); o.ore += r.ore; o.p.add(r.n); });
+  const days = [...by.keys()].sort(); const vals = days.map(d => metric==='ore' ? by.get(d).ore : by.get(d).p.size);
+  const W = Math.max(300, $('#chDay').clientWidth || 1000), H = 260, L = 48, R = 12, T = 12, B = 28, iw = W-L-R, ih = H-T-B;
+  if (!days.length){ $('#chDay').innerHTML = '<p class="hint">Nessun dato</p>'; return; }
+  const t0 = Date.parse(days[0]), t1 = Math.max(t0 + 864e5, Date.parse(days[days.length-1]));
+  const X = d => L + (Date.parse(d)-t0)/(t1-t0)*iw, max = niceMax(Math.max(1,...vals)), Y = v => T + ih - v/max*ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento giornaliero">`;
+  for (let i=0;i<=4;i++){ const y = T + ih - ih*i/4; s += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--${i?'grid':'axis'})"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(max*i/4)}</text>`; }
+  // etichette: primo giorno di ogni mese
+  const seen = new Set(); let lastX = -1e9; days.forEach(d => { const m = d.slice(0,7); if (!seen.has(m)){ seen.add(m); const x = Math.max(L, X(m+'-01')); if (x - lastX >= 46 && x < W - 30){ lastX = x; s += `<text x="${x}" y="${H-8}" text-anchor="start">${monthLabel(m)}</text>`; } } });
+  // linea interrotta se mancano più di 4 giorni (es. pause)
+  let d = '';
+  days.forEach((dd,i) => { const gap = i && (Date.parse(dd) - Date.parse(days[i-1])) > 4*864e5; d += `${!i||gap?'M':'L'}${X(dd).toFixed(1)},${Y(vals[i]).toFixed(1)}`; });
+  s += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s += `<line id="xh" y1="${T}" y2="${T+ih}" stroke="var(--axis)" stroke-dasharray="3 5" class="hidden"/><circle id="xd" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2" class="hidden"/>`;
+  s += `<rect id="dayHit" x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  $('#chDay').innerHTML = s;
+  const svg = $('#chDay svg'), hit = $('#dayHit'), xh = $('#xh'), xd = $('#xd');
+  hit.onmousemove = e => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let bi = 0, bd = Infinity; days.forEach((dd,i) => { const dx = Math.abs(X(dd)-p.x); if (dx < bd){ bd = dx; bi = i; } });
+    const x = X(days[bi]), y = Y(vals[bi]); xh.setAttribute('x1',x); xh.setAttribute('x2',x); xd.setAttribute('cx',x); xd.setAttribute('cy',y);
+    xh.classList.remove('hidden'); xd.classList.remove('hidden');
+    const o = by.get(days[bi]);
+    showTip(e, `<b>${dayLabel(days[bi])}</b><div class="row"><span>Ore</span><span>${fmt(o.ore)}</span></div><div class="row"><span>Persone</span><span>${o.p.size}</span></div>`);
+  };
+  hit.onmouseleave = () => { hideTip(); xh.classList.add('hidden'); xd.classList.add('hidden'); };
+}
+
+function renderBars(sel, items, labelW){
+  if (!items.length){ $(sel).innerHTML = '<p class="hint">Nessun dato</p>'; return; }
+  const total = items.reduce((s,[,v]) => s+v, 0);
+  const W = Math.max(300, $(sel).clientWidth || 600), row = 28, bh = 10, R = 56, H = items.length*row + 4;
+  const L = Math.min(labelW, W*0.45), iw = W - L - R, max = Math.max(...items.map(i => i[1]));
+  const maxChars = Math.floor((L-16) / 7.8);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  items.forEach(([k,v],i) => { const y = i*row + (row-bh)/2 + 2, w = Math.max(2, v/max*iw);
+    const lab = k.length > maxChars ? k.slice(0, maxChars-1) + '…' : k;
+    s += `<text x="${L-12}" y="${y+bh-1}" text-anchor="end" style="fill:var(--ink2);font-size:13px">${esc(lab)}</text>`;
+    s += `<path d="M${L},${y}H${L+w-4}Q${L+w},${y} ${L+w},${y+4}V${y+bh-4}Q${L+w},${y+bh} ${L+w-4},${y+bh}H${L}Z" fill="var(--ink)" fill-opacity="${(0.9 - 0.5*i/Math.max(1,items.length-1)).toFixed(2)}"/>`;
+    s += `<text x="${L+w+8}" y="${y+bh-1}" style="font-size:12px">${fmt(v)}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="0" y="${i*row}" width="${W}" height="${row}" fill="transparent"/>`; });
+  $(sel).innerHTML = s + '</svg>';
+  $(sel).querySelectorAll('.hit').forEach(el => { const [k,v] = items[+el.dataset.i];
+    el.onmousemove = e => showTip(e, `<b>${esc(k)}</b><div class="row"><span>Ore</span><span>${fmt(v)}</span></div><div class="row"><span>Quota</span><span>${(v/total*100).toFixed(1)}%</span></div>`);
+    el.onmouseleave = hideTip; });
+}
+
+/* ---------- copertina geometrica: punti sparsi che si ordinano in colonne crescenti ---------- */
+(function drawCover(){
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cols = 22, x0 = 200, x1 = 1400, base = 560; let s = '';
+  for (let i = 0; i < cols; i++){
+    const t = i / (cols - 1), x = x0 + t * (x1 - x0);
+    const top = base - (80 + 340 * Math.pow(t, 1.35));          // altezza crescente
+    const order = Math.min(1, Math.max(0, (t - 0.25) / 0.5));   // 0 = caos, 1 = ordine
+    const op = (0.18 + 0.72 * t).toFixed(2);
+    if (order > 0) s += `<line x1="${x}" y1="${base}" x2="${x}" y2="${(base - (base - top) * order).toFixed(1)}" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-opacity="${op}"/>`;
+    const n = Math.round(9 * (1 - order)) + 1;
+    for (let k = 0; k < n; k++){
+      const jx = (rnd() - .5) * 70 * (1 - order), jy = (rnd() - .5) * 360 * (1 - order);
+      const y = order >= 1 ? top : top + (base - top) * rnd() * (1 - order) + jy * .3;
+      s += `<circle cx="${(x + jx).toFixed(1)}" cy="${Math.min(base, y).toFixed(1)}" r="${order >= 1 ? 7 : 4.5}" fill="currentColor" fill-opacity="${op}"/>`;
+    }
+  }
+  s += `<line x1="160" y1="${base + 40}" x2="1440" y2="${base + 40}" stroke="currentColor" stroke-width="2" stroke-dasharray="6 10" stroke-linecap="round" stroke-opacity=".25"/>`;
+  $('#cover').innerHTML = s;
+})();
+
+/* ---------- avvio: ricarica i dati salvati su questo PC ---------- */
+try{ localStorage.removeItem('reportCantiere.v1'); localStorage.removeItem('reportCantiere.v2'); const saved = JSON.parse(localStorage.getItem(STORE) || 'null'); if (saved && saved.rows) setData(saved.rows, saved.info); }catch(e){}
+if (typeof XLSX === 'undefined') $('#drop').insertAdjacentHTML('beforeend', '<p style="color:var(--s8)">Impossibile caricare la libreria Excel: serve la connessione internet al primo avvio.</p>');
+})();
+</script>
+</body>
+</html>
